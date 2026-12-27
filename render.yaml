@@ -1,0 +1,12 @@
+services:
+  - type: web
+    runtime: node
+    name: caterpillar-game
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: ADMIN_KEY   # 선생님 화면 비밀번호 (Render에서 직접 입력)
+        sync: false

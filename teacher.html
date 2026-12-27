@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>꿈틀꿈틀 애벌레 - 선생님 화면</title><link rel="stylesheet" href="style.css"></head>
+<body data-mode="watch" class="teacher">
+<canvas id="c"></canvas>
+<aside class="side">
+  <section><h2>인터넷 주소창에 이렇게 쳐요</h2><div class="addr" id="addr">…</div><canvas id="qr"></canvas><div id="others" class="alts"></div><button id="qrOpen">QR 크게 띄우기</button></section>
+  <section><h2>지금 순위</h2><ol class="rank" id="rank"></ol></section>
+  <section class="ctl"><button id="reset">모두 새로 시작</button><button class="plain" id="botAdd">연습 로봇 4마리 넣기</button><button class="plain" id="botDel">로봇 빼기</button></section>
+  <section><h2>들어온 학생 <span id="count">0</span>명</h2><div id="people"></div><p class="note">이름을 누르면 내보낼 수 있어요.</p></section>
+</aside>
+<div id="big" class="screen"><div class="bigqr">
+  <h1>카메라로 QR을 찍어요</h1><canvas id="qr2"></canvas><div class="addr" id="addr2"></div><div id="others2" class="alts"></div>
+  <div class="ctl"><span class="joined">들어온 친구 <b id="count2">0</b>명</span><button id="qrClose">게임 화면 보기</button></div></div></div>
+<div id="join" class="screen" hidden><div class="card"><h1>선생님 화면</h1>
+  <form><input id="name" type="password" placeholder="비밀번호" aria-label="비밀번호"><button id="go">열기</button><div class="msg" id="msg" role="status"></div></form></div></div>
+<script src="shared.js"></script><script src="qrcode.js"></script><script src="game.js"></script></body></html>
