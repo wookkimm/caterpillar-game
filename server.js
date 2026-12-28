@@ -1,5 +1,5 @@
 'use strict';
-// 꿈틀꿈틀 애벌레 - 게임 서버. 모든 판정(이동, 먹이, 충돌)은 여기서만 합니다.
+// 애벌레 아레나 - 게임 서버. 모든 판정(이동, 먹이, 충돌)은 여기서만 합니다.
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -13,18 +13,22 @@ const R = require(path.join(PUB, 'shared.js'));
 
 const DT = R.TICK_MS / 1000;
 const COLORS = 24;
-const FOOD_KINDS = 6;
+const HUES = 12; // 색 12가지 × 무늬 2가지
 const ADMIN_KEY = process.env.ADMIN_KEY || crypto.randomBytes(3).toString('hex');
 
 /* ---------- 파일 내보내기 ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 const files = new Map();
-const WEB = ['index.html', 'teacher.html', 'style.css', 'game.js', 'shared.js', 'qrcode.js', 'jua-korean-400-normal.woff2', 'jua-latin-400-normal.woff2'];
+const WEB = ['index.html', 'teacher.html', 'style.css', 'game.js', 'shared.js', 'qrcode.js'];
 for (const f of WEB) files.set('/' + f, { body: fs.readFileSync(path.join(PUB, f)), type: TYPES[path.extname(f)] || 'application/octet-stream' });
 files.set('/', files.get('/index.html'));
 files.set('/teacher', files.get('/teacher.html'));
 
 const server = http.createServer((req, res) => {
+  if (req.url === '/skins') { // 이미 고른 색 알려 주기
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify([...usedColors(null)]));
+  }
   const f = files.get(req.url.split('?')[0]);
   if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('없는 주소예요'); }
   res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': f.type === 'font/woff2' ? 'max-age=86400' : 'no-cache' });
@@ -44,13 +48,26 @@ function spot(margin) {
   const a = rnd(0, Math.PI * 2), d = Math.sqrt(Math.random()) * (R.WORLD_R - margin);
   return [Math.cos(a) * d, Math.sin(a) * d];
 }
-function addFood(x, y, v) {
+function addFood(x, y, v, c = Math.floor(Math.random() * HUES)) {
   const id = nextFood++;
-  const f = { id, x: Math.round(x), y: Math.round(y), c: Math.floor(Math.random() * FOOD_KINDS), v };
+  const f = { id, x: Math.round(x), y: Math.round(y), c, v };
   foods.set(id, f);
   fAdd.push(f.id, f.x, f.y, f.c, f.v);
 }
 while (foods.size < R.FOOD) addFood(...spot(40), 1);
+
+function usedColors(me) { return new Set([...players].filter(q => q !== me && !q.bot && q.color != null).map(q => q.color)); }
+function freeColor(me) {
+  const used = usedColors(me);
+  for (const q of players) if (q !== me && q.color != null && used.size < COLORS - 1) used.add(q.color);
+  const free = [...Array(COLORS).keys()].filter(c => !used.has(c));
+  return free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * COLORS);
+}
+function pickColor(want, me) {
+  if (!Number.isInteger(want) || want < 0 || want >= COLORS) return null;
+  const used = usedColors(me);
+  return used.has(want) && used.size < COLORS ? null : want;
+}
 
 function spawn(p) {
   let best = null, bestD = -1;
@@ -60,11 +77,8 @@ function spawn(p) {
     for (const s of snakes.values()) for (let k = 0; k < s.x.length; k += 4) d = Math.min(d, Math.hypot(s.x[k] - x, s.y[k] - y));
     if (d > bestD) { bestD = d; best = [x, y]; }
   }
-  const used = new Set([...snakes.values()].map(s => s.c));
-  if (p.color == null || used.has(p.color)) {
-    const free = [...Array(COLORS).keys()].filter(c => !used.has(c));
-    p.color = free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * COLORS);
-  }
+  // 학생은 고른 색을 계속 쓰고, 로봇은 학생이 쓰지 않는 색을 쓴다
+  if (p.color == null || (p.bot && usedColors(p).has(p.color))) p.color = freeColor(p);
   const s = {
     id: nextId++, p, n: p.name, c: p.color, x: [Math.round(best[0])], y: [Math.round(best[1])], len: 0,
     hx: best[0], hy: best[1], a: Math.atan2(-best[1], -best[0]) + rnd(-1, 1), score: 0, kills: 0, burn: 0, fast: false,
@@ -84,7 +98,7 @@ function remove(s, killer, wall) {
   const total = 5 + s.score * 0.7, n = Math.min(45, Math.ceil(total)), v = Math.max(1, Math.round(total / n));
   for (let i = 0; i < n && foods.size < R.FOOD * 2.5; i++) {
     const k = Math.floor((i + 0.5) / n * s.x.length);
-    addFood(s.x[k] + rnd(-14, 14), s.y[k] + rnd(-14, 14), v);
+    addFood(s.x[k] + rnd(-14, 14), s.y[k] + rnd(-14, 14), v, s.c % HUES);
   }
 }
 
@@ -94,7 +108,7 @@ function moveSnake(s) {
   // 빠르게: 몸이 조금씩 줄고, 줄어든 만큼 꼬리 뒤에 먹이를 흘린다
   s.fast = p.boost && (s.score > 0 || s.burn > 0);
   if (s.fast) {
-    if (s.burn <= 0) { s.score--; s.burn += R.BOOST_COST_SEC; if (foods.size < R.FOOD * 2.5) addFood(s.x[0], s.y[0], 1); }
+    if (s.burn <= 0) { s.score--; s.burn += R.BOOST_COST_SEC; if (foods.size < R.FOOD * 2.5) addFood(s.x[0], s.y[0], 1, s.c % HUES); }
     s.burn -= DT;
   }
   const step = (s.fast ? R.BOOST : R.SPEED) * DT;
@@ -267,10 +281,11 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'join' && !p && !ws.admin) {
       if ([...players].filter(q => !q.bot).length >= R.MAX_PLAYERS) return send(ws, { t: 'no', why: '자리가 꽉 찼어요' });
       const q = ws.player = { id: nextId++, ws, name: cleanName(m.name), turn: 0, boost: false, diedAt: 0, color: null, snake: null };
+      q.color = pickColor(m.c, q);
       players.add(q);
       ws.send(snapshot()); ws.ready = true;
       const s = spawn(q);
-      send(ws, { t: 'you', i: s.id, n: q.name });
+      send(ws, { t: 'you', i: s.id, n: q.name, c: q.color });
       roster();
     } else if (m.t === 'in' && p) {
       p.turn = m.d === -1 || m.d === 1 ? m.d : 0;
@@ -337,7 +352,7 @@ server.on('error', e => {
 server.on('listening', () => {
   port = server.address().port;
   const local = 'http://localhost' + (port === 80 ? '' : ':' + port) + '/teacher';
-  console.log('\n  꿈틀꿈틀 애벌레가 켜졌어요!  (이 창을 닫으면 게임이 꺼집니다)\n');
+  console.log('\n  애벌레 아레나가 켜졌어요!  (이 창을 닫으면 게임이 꺼집니다)\n');
   console.log('  선생님 화면 :  ' + local);
   for (const u of joinUrls()) console.log('  학생 접속   :  ' + u.url + '   (' + u.name + ')');
   console.log('\n  다른 기기에서 선생님 화면을 열 때 비밀번호: ' + (process.env.ADMIN_KEY ? '(ADMIN_KEY에 정한 값)' : ADMIN_KEY) + '\n');
