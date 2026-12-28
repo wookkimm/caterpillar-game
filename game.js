@@ -90,7 +90,7 @@ function connect(hello) {
     if (mine !== ws || kicked) return;
     if (WATCH) { setTimeout(() => connect(hello), 1500); return; }
     if (everJoined) { alive = false; $('dead').hidden = true; showJoin('연결이 끊겼어요. 다시 들어가 볼게요…'); setTimeout(() => { if (mine === ws && !kicked) connect(hello); }, 1500); }
-    else showJoin('선생님 컴퓨터에 연결할 수 없어요');
+    else showJoin('게임 서버에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요');
   };
 }
 const tell = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
