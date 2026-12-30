@@ -191,9 +191,30 @@ function thinkBot(p) {
   p.turn = turn; p.boost = Math.random() < 0.02 && s.score > 15 ? !p.boost : p.boost && s.score > 15;
 }
 
+/* ---------- 대기실 → 3·2·1 → 게임 ---------- */
+let phase = 'wait', goAt = 0; // wait 대기실, count 카운트다운, play 게임 중
+const everyone = o => { for (const c of wss.clients) if (c.ready) send(c, o); };
+function setPhase(p) { phase = p; everyone({ t: 'phase', p }); roster(); }
+function clearField() {
+  for (const p of players) p.snake = null;
+  snakes.clear(); foods.clear(); fAdd = []; fDel = []; events = [];
+}
+function startGame() { // 모두 같은 크기로 동시에 출발
+  phase = 'play'; clearField();
+  while (foods.size < R.FOOD) addFood(...spot(40), 1);
+  for (const p of players) spawn(p);
+  fAdd = []; fDel = []; events = [];
+  const full = snapshot();
+  for (const c of wss.clients) if (c.ready && c.readyState === 1) { c.behind = false; c.send(full); }
+  for (const p of players) if (p.ws) send(p.ws, { t: 'you', i: p.snake.id, n: p.name, c: p.color });
+  roster();
+}
+
 /* ---------- 매 순간 계산 ---------- */
 function step() {
   tick++;
+  if (phase === 'count' && tick >= goAt) return startGame();
+  if (phase !== 'play') return;
   for (const p of players) if (p.bot) thinkBot(p);
   for (const s of snakes.values()) moveSnake(s);
   // 울타리에 머리가 닿으면 쓰러진다
@@ -264,7 +285,11 @@ function leave(p) {
 function roster() {
   const people = [...players].filter(p => !p.bot).map(p => ({ id: p.id, n: p.name }));
   const bots = [...players].filter(p => p.bot).length;
-  for (const v of viewers) send(v, { t: 'roster', people, bots, urls: joinUrls() });
+  for (const v of viewers) send(v, { t: 'roster', people, bots, urls: joinUrls(), p: phase });
+  if (phase !== 'play') { // 대기실에 모인 친구들
+    const names = [...players].map(p => ({ n: p.name, c: p.color ?? 11 }));
+    for (const q of players) if (q.ws) send(q.ws, { t: 'lobby', names });
+  }
 }
 
 wss.on('connection', (ws, req) => {
@@ -281,16 +306,17 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'join' && !p && !ws.admin) {
       if ([...players].filter(q => !q.bot).length >= R.MAX_PLAYERS) return send(ws, { t: 'no', why: '자리가 꽉 찼어요' });
       const q = ws.player = { id: nextId++, ws, name: cleanName(m.name), turn: 0, boost: false, diedAt: 0, color: null, snake: null };
-      q.color = pickColor(m.c, q);
-      players.add(q);
-      ws.send(snapshot()); ws.ready = true;
+      q.color = pickColor(m.c, q) ?? freeColor(q);
+      players.add(q); ws.ready = true;
+      if (phase !== 'play') { send(ws, { t: 'wait', n: q.name, c: q.color, p: phase }); return roster(); }
+      ws.send(snapshot());
       const s = spawn(q);
       send(ws, { t: 'you', i: s.id, n: q.name, c: q.color });
       roster();
     } else if (m.t === 'in' && p) {
       p.turn = m.d === -1 || m.d === 1 ? m.d : 0;
       p.boost = !!m.b;
-    } else if (m.t === 'again' && p && !p.snake && tick - p.diedAt > 20) {
+    } else if (m.t === 'again' && phase === 'play' && p && !p.snake && tick - p.diedAt > 20) {
       send(ws, { t: 'you', i: spawn(p).id, n: p.name });
     } else if (m.t === 'watch' && !p && !ws.admin) {
       if (!isLocal(req)) {
@@ -298,21 +324,21 @@ wss.on('connection', (ws, req) => {
         if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) { if (m.key && ++ws.wrong >= 5) return ws.terminate(); return send(ws, { t: 'key', bad: !!m.key }); }
       }
       ws.admin = true; viewers.add(ws);
-      ws.send(snapshot()); ws.ready = true;
+      if (phase === 'play') ws.send(snapshot());
+      ws.ready = true;
       roster();
     } else if (ws.admin && m.t === 'kick') {
       for (const q of players) if (q.id === m.id && q.ws) { send(q.ws, { t: 'no', why: '선생님이 내보냈어요. 이름을 다시 정하고 들어오세요' }); q.ws.close(); }
-    } else if (ws.admin && m.t === 'reset') {
-      for (const s of [...snakes.values()]) { snakes.delete(s.id); s.p.snake = null; events.push({ e: 'd', i: s.id, n: s.n, by: 0, bn: '', s: s.score, k: s.kills, q: 1 }); }
-      for (const f of foods.values()) fDel.push(f.id, 0);
-      foods.clear();
-      for (const q of players) { const s = spawn(q); if (q.ws) send(q.ws, { t: 'you', i: s.id, n: q.name }); }
+    } else if (ws.admin && m.t === 'start') {
+      if (phase !== 'count') { clearField(); goAt = tick + 3000 / R.TICK_MS; setPhase('count'); }
+    } else if (ws.admin && m.t === 'lobby') {
+      clearField(); setPhase('wait');
     } else if (ws.admin && m.t === 'bots') {
       const bots = [...players].filter(q => q.bot);
       if (m.n > 0 && bots.length < 24) {
         for (let i = 0; i < 4; i++) {
           const q = { id: nextId++, bot: true, phase: i, name: cleanName(BOT_NAMES[(bots.length + i) % BOT_NAMES.length]), turn: 0, boost: false, diedAt: 0, color: null, snake: null };
-          players.add(q); spawn(q);
+          players.add(q); if (phase === 'play') spawn(q);
         }
       } else if (!(m.n > 0)) for (const q of bots) leave(q);
       roster();

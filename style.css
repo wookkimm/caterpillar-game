@@ -27,8 +27,8 @@ h1{font-size:clamp(34px,7vw,60px);line-height:1.05;font-weight:900;letter-spacin
 .t{display:none}.touch .t{display:inline}.touch .k{display:none}
 #dead{background:rgba(6,8,12,.62);animation:fade .7s both}
 @keyframes fade{from{opacity:0}}
-#dead h2{font-size:26px;font-weight:800;overflow-wrap:anywhere}
-#dead .len{font-size:64px;line-height:1.1;font-weight:900;margin-top:10px;font-variant-numeric:tabular-nums}
+#dead h2,#wait h2{font-size:26px;font-weight:800;overflow-wrap:anywhere}
+.len{font-size:64px;line-height:1.1;font-weight:900;margin-top:10px;font-variant-numeric:tabular-nums}
 #dead p{color:var(--soft);margin-bottom:22px}
 #dead button{font-size:20px;padding:14px 50px;background:var(--sk);box-shadow:0 0 30px -4px var(--sk)}
 .hud{position:fixed;z-index:3;pointer-events:none}
@@ -56,7 +56,7 @@ ol.rank{list-style:none;padding:0;font-variant-numeric:tabular-nums}
 #pl{left:18px}#pr{left:114px}#pb{right:18px;font-size:19px;width:98px;height:98px}
 @media(min-width:700px) and (min-height:600px){.pad{width:120px;height:120px;font-size:38px;bottom:36px}#pl{left:28px}#pr{left:164px}#pb{width:136px;height:136px;right:28px;font-size:26px}.touch #map{width:120px;height:120px}}
 @media(max-width:640px){#skins{grid-template-columns:repeat(8,minmax(0,1fr))}.board{width:136px;font-size:12px}#toast{top:auto;bottom:130px;font-size:13px}}
-@media(max-height:520px){.board li:nth-child(n+6){display:none}h1{font-size:28px}#preview{height:50px}#join form{gap:8px}#name{padding:8px 18px}#go{padding:9px 50px}#skins{width:min(520px,100%);gap:6px}.how{display:none}#dead .len{font-size:44px}#dead p{margin-bottom:10px}}
+@media(max-height:520px){.board li:nth-child(n+6){display:none}h1{font-size:28px}#preview{height:50px}#join form{gap:8px}#name{padding:8px 18px}#go{padding:9px 50px}#skins{width:min(520px,100%);gap:6px}.how{display:none}.len{font-size:44px}#dead p{margin-bottom:10px}}
 @media(prefers-reduced-motion:reduce){#dead{animation:none}}
 /* 선생님 화면 */
 .teacher{display:grid;grid-template-columns:minmax(0,1fr) 360px;user-select:text}
@@ -81,3 +81,11 @@ ol.rank{list-style:none;padding:0;font-variant-numeric:tabular-nums}
 #big .addr{font-size:36px}#big .alts{margin:0;justify-content:center}#big .ctl{align-items:center;gap:24px}
 .joined{font-size:24px}.joined b{color:var(--go);font-size:34px}
 @media(max-width:900px){.teacher{grid-template-columns:1fr;grid-template-rows:45vh 55vh}.teacher #c{height:45vh}.side{height:55vh}}
+/* 대기실 */
+#wait .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px 22px}
+#wait .len{font-size:120px}#wait .len:empty{display:none}#wait p{color:var(--soft);margin-top:6px}
+#names{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;margin-top:16px;font-weight:700}
+.teacher #wait{position:fixed;left:0;top:0;width:calc(100% - 360px);height:100vh;display:grid;place-content:center;text-align:center;pointer-events:none;text-shadow:0 2px 12px #000}
+.teacher #wait h2{font-size:34px}
+@media(max-width:900px){.teacher #wait{width:100%;height:45vh}}
+@media(max-height:520px){#wait .len{font-size:70px}#wait .card{padding:14px}}

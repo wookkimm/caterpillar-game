@@ -82,6 +82,9 @@ function connect(hello) {
     const m = JSON.parse(ev.data);
     if (m.t === 'full') onFull(m);
     else if (m.t === 'you') begin(m);
+    else if (m.t === 'wait') { myName = m.n; skin = m.c; theme(); everJoined = true; $('join').hidden = true; if (document.activeElement) document.activeElement.blur(); setPhase(m.p); }
+    else if (m.t === 'phase') setPhase(m.p);
+    else if (m.t === 'lobby') lobby(m.names);
     else if (m.t === 'no') { kicked = true; showJoin(m.why); mine.close(); }
     else if (m.t === 'roster') roster(m);
     else if (m.t === 'key') { $('big').hidden = true; $('join').hidden = false; $('msg').textContent = m.bad ? '비밀번호가 달라요' : ''; $('name').focus(); }
@@ -98,12 +101,30 @@ const tell = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 // 화면을 켜 둔 동안 무료 서버가 잠들지 않게 가끔 신호를 보낸다
 setInterval(() => tell({ t: 'here' }), 60000);
 
+/* ---------- 대기실 ---------- */
+let cdTimer = 0;
+const cdBox = $(WATCH ? 'cd' : 'count');
+function setPhase(p) {
+  clearInterval(cdTimer); cdBox.textContent = '';
+  if (p === 'play') { $('wait').hidden = true; return; }
+  // 게임판을 비우고 기다린다
+  alive = false; myId = 0; base = null; snakes.clear(); foods.clear(); bits = []; flying = [];
+  $('wait').hidden = false; $('rank').replaceChildren();
+  if (!WATCH) { $('dead').hidden = true; $('play').hidden = true; $('waitSub').textContent = `${myName} · 선생님이 시작하면 모두 함께 출발합니다`; }
+  $('waitMsg').textContent = p === 'count' ? '곧 시작합니다' : '대기실';
+  if (p === 'count') { let n = 3; cdBox.textContent = n; cdTimer = setInterval(() => { cdBox.textContent = --n > 0 ? n : ''; if (n <= 0) clearInterval(cdTimer); }, 1000); }
+}
+function lobby(names) {
+  $('names').replaceChildren(...names.map(p => { const e = document.createElement('span'); e.textContent = p.n; e.style.color = hue(p.c); return e; }));
+  if (!cdBox.textContent) $('waitMsg').textContent = `대기실 · ${names.length}명`;
+}
+
 /* ---------- 학생 화면 ---------- */
-function showJoin(text) { $('join').hidden = false; $('play').hidden = true; $('dead').hidden = true; $('go').disabled = false; $('msg').textContent = text || ''; alive = false; loadSkins(); }
+function showJoin(text) { $('join').hidden = false; $('play').hidden = true; $('dead').hidden = true; $('wait').hidden = true; clearInterval(cdTimer); $('go').disabled = false; $('msg').textContent = text || ''; alive = false; loadSkins(); }
 function begin(m) {
   myId = m.i; myName = m.n; alive = true;
   if (m.c !== undefined) { skin = m.c; theme(); } everJoined = true;
-  $('join').hidden = true; $('dead').hidden = true; $('play').hidden = false;
+  $('join').hidden = true; $('dead').hidden = true; $('wait').hidden = true; $('play').hidden = false;
   if (document.activeElement) document.activeElement.blur();
   sent = ''; steer(true);
 }
@@ -202,8 +223,12 @@ if (!WATCH) {
 }
 
 /* ---------- 선생님 화면 ---------- */
-let pickedUrl = '';
+let pickedUrl = '', phase = '';
 function roster(m) {
+  if (m.p !== phase) { if (phase === '' || m.p === 'play') setPhase(m.p); phase = m.p; }
+  if (m.p === 'wait') $('waitMsg').textContent = `대기실 · ${m.people.length}명`;
+  $('start').textContent = $('qrStart').textContent = m.p === 'play' ? '처음부터 다시 시작' : '게임 시작';
+  $('start').disabled = $('qrStart').disabled = m.p === 'count'; $('lobby').disabled = m.p === 'wait';
   if (!$('join').hidden) { $('join').hidden = true; $('big').hidden = false; }
   const local = /^(localhost|127\.|\[::1\])/.test(location.host);
   const urls = local ? m.urls : [{ name: '', url: location.origin }];
@@ -243,7 +268,9 @@ if (WATCH) {
   let key = '';
   connect(() => ({ t: 'watch', key }));
   document.querySelector('form').onsubmit = e => { e.preventDefault(); key = $('name').value; tell({ t: 'watch', key }); };
-  $('reset').onclick = () => { if (confirm('모든 애벌레를 처음 크기로 되돌릴까요?')) tell({ t: 'reset' }); };
+  const start = () => { if (phase === 'play' && !confirm('지금 게임을 끝내고 처음부터 다시 시작할까요?')) return; $('big').hidden = true; tell({ t: 'start' }); };
+  $('start').onclick = $('qrStart').onclick = start;
+  $('lobby').onclick = () => { if (confirm('게임을 멈추고 모두 대기실로 보낼까요?')) tell({ t: 'lobby' }); };
   $('qrOpen').onclick = () => { $('big').hidden = false; };
   $('qrClose').onclick = () => { $('big').hidden = true; };
   $('botAdd').onclick = () => tell({ t: 'bots', n: 1 });
