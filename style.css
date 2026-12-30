@@ -42,7 +42,7 @@ ol.rank{list-style:none;padding:0;font-variant-numeric:tabular-nums}
 .rank .me{background:rgba(255,255,255,.13);border-radius:5px}
 #me{left:16px;bottom:14px;color:var(--soft);text-shadow:0 1px 3px #000}
 #me b{color:var(--ink);font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
-#toast{left:50%;top:14px;transform:translateX(-50%);display:grid;gap:3px;justify-items:center;font-size:15px;text-shadow:0 1px 3px #000}
+#toast{left:50%;top:52px;transform:translateX(-50%);display:grid;gap:3px;justify-items:center;font-size:15px;text-shadow:0 1px 3px #000}
 #toast div{white-space:nowrap;color:#cfd8e3;animation:gone 2.6s both}
 #toast div.mine{color:#fff;font-weight:800;font-size:18px}
 @keyframes gone{70%{opacity:1}to{opacity:0}}
@@ -89,3 +89,21 @@ ol.rank{list-style:none;padding:0;font-variant-numeric:tabular-nums}
 .teacher #wait h2{font-size:34px}
 @media(max-width:900px){.teacher #wait{width:100%;height:45vh}}
 @media(max-height:520px){#wait .len{font-size:70px}#wait .card{padding:14px}}
+/* 남은 시간, 결과 */
+.time{left:50%;top:8px;transform:translateX(-50%);font-size:28px;font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px #000}
+.time.last{color:var(--red);font-size:44px}
+.teacher .time{left:calc((100% - 360px)/2);font-size:36px}
+#over{z-index:4}
+#over .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px}
+#over h2{font-size:26px;font-weight:900}
+#mine{font-size:20px;font-weight:800;color:var(--sk)}
+#podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}
+#podium div{border-radius:12px 12px 4px 4px;padding:12px 6px;background:#1c2633;border-top:5px solid var(--h);display:grid;align-content:start}
+#podium .p1{min-height:170px;order:2}#podium .p2{min-height:135px;order:1}#podium .p3{min-height:110px;order:3}
+#podium b{font-size:20px;color:var(--h);overflow-wrap:anywhere}#podium .p1 b{font-size:28px}
+#podium i{font-style:normal;font-weight:900;font-size:17px;color:#ffd52e}#podium .p1 i{font-size:26px}
+#podium span{color:var(--soft);font-variant-numeric:tabular-nums}
+#final{columns:2;column-gap:28px;text-align:left}#final li{break-inside:avoid}
+.teacher #over{right:360px}
+@media(max-width:900px){.teacher #over{right:0;bottom:55vh}.teacher .time{left:50%}}
+@media(max-height:520px){#podium .p1{min-height:96px}#podium .p2{min-height:80px}#podium .p3{min-height:70px}#podium{margin:6px 0}#over .card{padding:10px 18px}#podium div{padding:5px}#podium b,#podium .p1 b{font-size:17px}#final{columns:3}}

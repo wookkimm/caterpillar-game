@@ -13,10 +13,13 @@
 </div></div>
 <div id="wait" class="screen" hidden><div class="card">
   <h2 id="waitMsg"></h2><div id="count" class="len"></div><p id="waitSub"></p><div id="names"></div></div></div>
+<div id="over" class="screen" hidden><div class="card">
+  <h2>최종 순위</h2><div id="mine"></div><div id="podium"></div><ol class="rank" id="final"></ol></div></div>
 <div id="dead" class="screen" hidden><div class="card"><h2 id="why"></h2><div class="len" id="len"></div><p id="result"></p><button id="again">다시 시작</button></div></div>
 <div id="play" hidden>
   <div class="hud" id="me">길이 <b id="size">10</b><br><span id="place"></span></div>
   <div class="hud board"><h2>순위</h2><ol class="rank" id="rank"></ol></div>
+  <div class="hud time" id="time"></div>
   <div class="hud" id="toast"></div>
   <canvas class="hud" id="map"></canvas>
   <button class="pad" id="pl" aria-label="왼쪽">◀</button><button class="pad" id="pr" aria-label="오른쪽">▶</button><button class="pad" id="pb">가속</button>

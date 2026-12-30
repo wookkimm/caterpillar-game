@@ -84,6 +84,8 @@ function connect(hello) {
     else if (m.t === 'you') begin(m);
     else if (m.t === 'wait') { myName = m.n; skin = m.c; theme(); everJoined = true; $('join').hidden = true; if (document.activeElement) document.activeElement.blur(); setPhase(m.p); }
     else if (m.t === 'phase') setPhase(m.p);
+    else if (m.t === 'time') endTick = m.end;
+    else if (m.t === 'over') showResult(m);
     else if (m.t === 'lobby') lobby(m.names);
     else if (m.t === 'no') { kicked = true; showJoin(m.why); mine.close(); }
     else if (m.t === 'roster') roster(m);
@@ -106,13 +108,37 @@ let cdTimer = 0;
 const cdBox = $(WATCH ? 'cd' : 'count');
 function setPhase(p) {
   clearInterval(cdTimer); cdBox.textContent = '';
+  if (p === 'over') return; // 결과는 showResult가 그린다
+  $('over').hidden = true;
   if (p === 'play') { $('wait').hidden = true; return; }
   // 게임판을 비우고 기다린다
-  alive = false; myId = 0; base = null; snakes.clear(); foods.clear(); bits = []; flying = [];
+  clearBoard();
   $('wait').hidden = false; $('rank').replaceChildren();
   if (!WATCH) { $('dead').hidden = true; $('play').hidden = true; $('waitSub').textContent = `${myName} · 선생님이 시작하면 모두 함께 출발합니다`; }
   $('waitMsg').textContent = p === 'count' ? '곧 시작합니다' : '대기실';
   if (p === 'count') { let n = 3; cdBox.textContent = n; cdTimer = setInterval(() => { cdBox.textContent = --n > 0 ? n : ''; if (n <= 0) clearInterval(cdTimer); }, 1000); }
+}
+function clearBoard() { alive = false; myId = 0; base = null; $('time').textContent = ''; snakes.clear(); foods.clear(); bits = []; flying = []; }
+let endTick = 0;
+function showTime() {
+  const left = Math.max(0, Math.ceil((endTick - lastTick) * R.TICK_MS / 1000)), e = $('time');
+  e.textContent = left > 10 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left;
+  e.classList.toggle('last', left <= 10);
+}
+function showResult(m) {
+  clearBoard(); clearInterval(cdTimer); cdBox.textContent = ''; $('wait').hidden = true; $('over').hidden = false; $('rank').replaceChildren();
+  if (!WATCH) { $('dead').hidden = true; $('play').hidden = true; }
+  const mk = (box, tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; box.append(e); return e; };
+  const me = m.list.find(r => r.id === m.me);
+  $('mine').textContent = me ? (me.r === 1 ? '1등입니다!' : `나는 ${me.r}등`) : '';
+  $('podium').replaceChildren(...m.list.slice(0, 3).map((r, i) => {
+    const d = document.createElement('div'); d.className = 'p' + (i + 1); d.style.setProperty('--h', hue(r.c));
+    mk(d, 'i', '', r.r + '등'); mk(d, 'b', '', r.n); mk(d, 'span', '', '크기 ' + (10 + r.s)); return d;
+  }));
+  $('final').replaceChildren(...m.list.slice(3).map(r => {
+    const li = document.createElement('li'); if (r === me) li.className = 'me';
+    mk(li, 'span', 'no', r.r); mk(li, 'span', 'nm', r.n).style.color = hue(r.c); mk(li, 'span', '', 10 + r.s); return li;
+  }));
 }
 function lobby(names) {
   $('names').replaceChildren(...names.map(p => { const e = document.createElement('span'); e.textContent = p.n; e.style.color = hue(p.c); return e; }));
@@ -120,11 +146,11 @@ function lobby(names) {
 }
 
 /* ---------- 학생 화면 ---------- */
-function showJoin(text) { $('join').hidden = false; $('play').hidden = true; $('dead').hidden = true; $('wait').hidden = true; clearInterval(cdTimer); $('go').disabled = false; $('msg').textContent = text || ''; alive = false; loadSkins(); }
+function showJoin(text) { $('join').hidden = false; $('play').hidden = true; $('dead').hidden = true; $('wait').hidden = true; $('over').hidden = true; clearInterval(cdTimer); $('go').disabled = false; $('msg').textContent = text || ''; alive = false; loadSkins(); }
 function begin(m) {
   myId = m.i; myName = m.n; alive = true;
   if (m.c !== undefined) { skin = m.c; theme(); } everJoined = true;
-  $('join').hidden = true; $('dead').hidden = true; $('wait').hidden = true; $('play').hidden = false;
+  $('join').hidden = true; $('dead').hidden = true; $('wait').hidden = true; $('over').hidden = true; $('play').hidden = false;
   if (document.activeElement) document.activeElement.blur();
   sent = ''; steer(true);
 }
@@ -227,7 +253,7 @@ let pickedUrl = '', phase = '';
 function roster(m) {
   if (m.p !== phase) { if (phase === '' || m.p === 'play') setPhase(m.p); phase = m.p; }
   if (m.p === 'wait') $('waitMsg').textContent = `대기실 · ${m.people.length}명`;
-  $('start').textContent = $('qrStart').textContent = m.p === 'play' ? '처음부터 다시 시작' : '게임 시작';
+  $('start').textContent = $('qrStart').textContent = m.p === 'play' ? '처음부터 다시 시작' : m.p === 'over' ? '한 판 더' : '게임 시작';
   $('start').disabled = $('qrStart').disabled = m.p === 'count'; $('lobby').disabled = m.p === 'wait';
   if (!$('join').hidden) { $('join').hidden = true; $('big').hidden = false; }
   const local = /^(localhost|127\.|\[::1\])/.test(location.host);
@@ -449,6 +475,7 @@ function frame() {
 }
 
 function hud() {
+  showTime();
   const all = [...snakes.values()].sort((a, b) => b.s - a.s || a.i - b.i);
   $('rank').replaceChildren(...all.slice(0, WATCH ? 12 : 10).map((s, i) => {
     const li = document.createElement('li'); if (s.i === myId) li.className = 'me';

@@ -192,7 +192,8 @@ function thinkBot(p) {
 }
 
 /* ---------- 대기실 → 3·2·1 → 게임 ---------- */
-let phase = 'wait', goAt = 0; // wait 대기실, count 카운트다운, play 게임 중
+const GAME_SEC = Number(process.env.GAME_SEC) || R.GAME_SEC;
+let phase = 'wait', goAt = 0, endAt = 0, results = []; // wait 대기실, count 카운트다운, play 게임 중, over 결과 발표
 const everyone = o => { for (const c of wss.clients) if (c.ready) send(c, o); };
 function setPhase(p) { phase = p; everyone({ t: 'phase', p }); roster(); }
 function clearField() {
@@ -200,7 +201,7 @@ function clearField() {
   snakes.clear(); foods.clear(); fAdd = []; fDel = []; events = [];
 }
 function startGame() { // 모두 같은 크기로 동시에 출발
-  phase = 'play'; clearField();
+  phase = 'play'; clearField(); endAt = tick + GAME_SEC / DT; everyone({ t: 'time', end: endAt });
   while (foods.size < R.FOOD) addFood(...spot(40), 1);
   for (const p of players) spawn(p);
   fAdd = []; fDel = []; events = [];
@@ -210,11 +211,22 @@ function startGame() { // 모두 같은 크기로 동시에 출발
   roster();
 }
 
+function endGame() { // 끝나는 순간의 크기로 순위를 정한다 (쓰러져 있으면 가장 작은 크기)
+  let list = [...players].filter(p => !p.bot);
+  if (!list.length) list = [...players];
+  results = list.map(p => ({ id: p.id, n: p.name, c: p.color, s: p.snake ? p.snake.score : 0 })).sort((a, b) => b.s - a.s);
+  results.forEach((r, i) => { r.r = i && results[i - 1].s === r.s ? results[i - 1].r : i + 1; }); // 크기가 같으면 같은 등수
+  clearField(); phase = 'over';
+  for (const c of wss.clients) if (c.ready) send(c, { t: 'over', list: results, me: c.player ? c.player.id : 0 });
+  roster();
+}
+
 /* ---------- 매 순간 계산 ---------- */
 function step() {
   tick++;
   if (phase === 'count' && tick >= goAt) return startGame();
   if (phase !== 'play') return;
+  if (tick >= endAt) return endGame();
   for (const p of players) if (p.bot) thinkBot(p);
   for (const s of snakes.values()) moveSnake(s);
   // 울타리에 머리가 닿으면 쓰러진다
@@ -308,7 +320,8 @@ wss.on('connection', (ws, req) => {
       const q = ws.player = { id: nextId++, ws, name: cleanName(m.name), turn: 0, boost: false, diedAt: 0, color: null, snake: null };
       q.color = pickColor(m.c, q) ?? freeColor(q);
       players.add(q); ws.ready = true;
-      if (phase !== 'play') { send(ws, { t: 'wait', n: q.name, c: q.color, p: phase }); return roster(); }
+      if (phase !== 'play') { send(ws, { t: 'wait', n: q.name, c: q.color, p: phase === 'count' ? 'count' : 'wait' }); return roster(); }
+      send(ws, { t: 'time', end: endAt });
       ws.send(snapshot());
       const s = spawn(q);
       send(ws, { t: 'you', i: s.id, n: q.name, c: q.color });
@@ -324,7 +337,8 @@ wss.on('connection', (ws, req) => {
         if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) { if (m.key && ++ws.wrong >= 5) return ws.terminate(); return send(ws, { t: 'key', bad: !!m.key }); }
       }
       ws.admin = true; viewers.add(ws);
-      if (phase === 'play') ws.send(snapshot());
+      if (phase === 'play') { send(ws, { t: 'time', end: endAt }); ws.send(snapshot()); }
+      if (phase === 'over') send(ws, { t: 'over', list: results, me: 0 });
       ws.ready = true;
       roster();
     } else if (ws.admin && m.t === 'kick') {

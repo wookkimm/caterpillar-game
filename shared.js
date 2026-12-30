@@ -2,6 +2,7 @@
 (function (root) {
   const RULES = {
     TICK_MS: 40,          // 1초에 25번 계산
+    GAME_SEC: 300,        // 한 판 시간(초). 300 = 5분
     WORLD_R: 1700,        // 운동장 반지름
     FOOD: 480,            // 먹이 개수
     SPEED: 155,           // 평소 속도

@@ -2,7 +2,9 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>애벌레 아레나 - 선생님 화면</title><link rel="stylesheet" href="style.css"></head>
 <body data-mode="watch" class="teacher">
-<canvas id="c"></canvas><div id="wait"><h2 id="waitMsg"></h2><div id="cd" class="len"></div></div>
+<canvas id="c"></canvas><div id="over" class="screen" hidden><div class="card">
+  <h2>최종 순위</h2><div id="mine"></div><div id="podium"></div><ol class="rank" id="final"></ol></div></div>
+<div class="hud time" id="time"></div><div id="wait"><h2 id="waitMsg"></h2><div id="cd" class="len"></div></div>
 <aside class="side">
   <section><h2>인터넷 주소창에 이렇게 쳐요</h2><div class="addr" id="addr">…</div><canvas id="qr"></canvas><div id="others" class="alts"></div><button id="qrOpen">QR 크게 띄우기</button></section>
   <section><h2>지금 순위</h2><ol class="rank" id="rank"></ol></section>
