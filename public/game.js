@@ -74,7 +74,7 @@ function onState(buf) {
 
 /* ---------- 연결 ---------- */
 function connect(hello) {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   const mine = ws; ws.binaryType = 'arraybuffer';
   ws.onopen = () => ws.send(JSON.stringify(hello()));
   ws.onmessage = ev => {
@@ -89,7 +89,7 @@ function connect(hello) {
     else if (m.t === 'lobby') lobby(m.names);
     else if (m.t === 'no') { kicked = true; showJoin(m.why); mine.close(); }
     else if (m.t === 'roster') roster(m);
-    else if (m.t === 'key') { $('big').hidden = true; $('join').hidden = false; $('msg').textContent = m.bad ? '비밀번호가 달라요' : ''; $('name').focus(); }
+    else if (m.t === 'key') { $('big').hidden = true; $('join').hidden = false; $('msg').textContent = m.none ? 'Cloudflare에서 ADMIN_KEY를 먼저 정해 주세요' : m.bad ? '비밀번호가 달라요' : ''; $('name').focus(); }
   };
   ws.onclose = () => {
     if (mine !== ws || kicked) return;
@@ -100,8 +100,8 @@ function connect(hello) {
 }
 const tell = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 
-// 화면을 켜 둔 동안 무료 서버가 잠들지 않게 가끔 신호를 보낸다
-setInterval(() => tell({ t: 'here' }), 60000);
+// 아직 접속해 있다고 가끔 알린다
+setInterval(() => tell({ t: 'here' }), 20000);
 
 /* ---------- 대기실 ---------- */
 let cdTimer = 0;
